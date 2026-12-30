@@ -2,7 +2,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use tiller_client::{
-    Action, ByHand, ByHandDeed, Measuring, MeshDeed, MeshPoint, Phase, ProbeWay, Session,
+    Action, ByHand, ByHandDeed, CartographerCalibration, CartographerDeed, CartographerStepKind,
+    CartographerStepState, Measuring, MeshDeed, MeshPoint, Phase, ProbeWay, Session,
     SessionOptions,
 };
 use tiller_protocol::{
@@ -97,6 +98,23 @@ impl App {
         self.session
             .press(now(), &Action::ByHand(deed), None)
             .unwrap();
+    }
+
+    async fn send_action(&mut self, bench: &Bench, action: Action, advance_seconds: f64) {
+        let before = bench.simulator.scripts().len();
+        let question = self.session.offer(&action).question().cloned();
+
+        self.session
+            .press(now(), &action, question.as_ref())
+            .unwrap();
+        self.shows("action sent", |session| !session.has_unsent())
+            .await;
+        bench
+            .simulator_shows("action received", |simulator| {
+                simulator.scripts().len() > before
+            })
+            .await;
+        bench.advance(advance_seconds);
     }
 }
 
@@ -276,4 +294,150 @@ async fn a_printer_without_a_probe_is_measured_whole_by_hand_through_actions() {
             assert!((line[column] - value).abs() < 1e-6);
         }
     }
+}
+
+fn cartographer_step_state(
+    session: &Session,
+    kind: CartographerStepKind,
+) -> Option<CartographerStepState> {
+    CartographerCalibration::of(session)
+        .and_then(|view| view.steps.into_iter().find(|step| step.kind == kind))
+        .map(|step| step.state)
+}
+
+async fn save_cartographer_and_restart(bench: &Bench, app: &mut App) {
+    let save_action = CartographerCalibration::of(&app.session)
+        .unwrap()
+        .unsaved
+        .unwrap()
+        .save
+        .action;
+
+    assert_eq!(save_action, Action::SaveConfig);
+
+    let question = app.session.offer(&save_action).question().cloned();
+
+    app.session
+        .press(now(), &save_action, question.as_ref())
+        .unwrap();
+    app.shows("save sent", |session| !session.has_unsent())
+        .await;
+    bench
+        .simulator_shows("save_config received", |simulator| {
+            simulator
+                .scripts()
+                .iter()
+                .any(|script| script.contains("SAVE_CONFIG"))
+        })
+        .await;
+    bench.advance(1.0);
+    bench.reaches(KlippyState::Disconnected).await;
+    bench.advance(10.0);
+    bench.reaches(KlippyState::Ready).await;
+
+    app.shows("saved models loaded after restart", |session| {
+        session.phase() == Phase::Live
+            && CartographerCalibration::of(session).is_some_and(|view| {
+                view.unsaved.is_none()
+                    && view.scan_models.loaded.as_deref() == Some("default")
+                    && view.touch_models.loaded.as_deref() == Some("default")
+            })
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_cartographer_probe_is_calibrated_through_scan_touch_and_scan_by_touch() {
+    let bench = Bench::ready().await;
+
+    bench.simulator.with_cartographer().unwrap();
+    bench.simulator.vanish().unwrap();
+    bench.reaches(KlippyState::Disconnected).await;
+    bench.simulator.come_back(Arrival::Ready).unwrap();
+    bench.reaches(KlippyState::Ready).await;
+
+    let mut app = App::opened(&bench).await;
+
+    assert_eq!(
+        cartographer_step_state(&app.session, CartographerStepKind::ScanByHand),
+        Some(CartographerStepState::NotDone)
+    );
+    assert!(
+        CartographerCalibration::of(&app.session)
+            .unwrap()
+            .steps
+            .iter()
+            .find(|step| step.kind == CartographerStepKind::ScanByTouch)
+            .unwrap()
+            .button
+            .refusal
+            .is_some()
+    );
+
+    app.send_action(
+        &bench,
+        Action::Cartographer(CartographerDeed::CalibrateScanByHand {
+            model: "default".to_owned(),
+        }),
+        20.0,
+    )
+    .await;
+    app.shows("waiting for manual probe", |session| {
+        ByHand::of(session).is_active
+            && cartographer_step_state(session, CartographerStepKind::ScanByHand)
+                == Some(CartographerStepState::WaitingForHand)
+    })
+    .await;
+
+    app.send_action(
+        &bench,
+        Action::ByHand(ByHandDeed::Move { millimetres: -0.5 }),
+        2.0,
+    )
+    .await;
+    app.send_action(&bench, Action::ByHand(ByHandDeed::Accept), 20.0)
+        .await;
+    app.shows("scan by hand done", |session| {
+        !ByHand::of(session).is_active
+            && cartographer_step_state(session, CartographerStepKind::ScanByHand)
+                == Some(CartographerStepState::Done)
+            && CartographerCalibration::of(session)
+                .is_some_and(|view| view.scan_models.loaded.as_deref() == Some("default"))
+    })
+    .await;
+
+    app.send_action(
+        &bench,
+        Action::Cartographer(CartographerDeed::CalibrateTouch {
+            model: "default".to_owned(),
+            start: None,
+            max: None,
+        }),
+        30.0,
+    )
+    .await;
+    app.shows("touch done", |session| {
+        cartographer_step_state(session, CartographerStepKind::Touch)
+            == Some(CartographerStepState::Done)
+            && CartographerCalibration::of(session)
+                .is_some_and(|view| view.touch_models.loaded.as_deref() == Some("default"))
+    })
+    .await;
+
+    app.send_action(
+        &bench,
+        Action::Cartographer(CartographerDeed::CalibrateScanByTouch {
+            model: "default".to_owned(),
+        }),
+        30.0,
+    )
+    .await;
+    app.shows("scan by touch done", |session| {
+        cartographer_step_state(session, CartographerStepKind::ScanByTouch)
+            == Some(CartographerStepState::Done)
+            && CartographerCalibration::of(session).is_some_and(|view| view.unsaved.is_some())
+    })
+    .await;
+
+    save_cartographer_and_restart(&bench, &mut app).await;
 }

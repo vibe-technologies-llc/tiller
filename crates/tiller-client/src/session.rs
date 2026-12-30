@@ -69,7 +69,7 @@ use crate::{
     file_check::{AskedCheck, FollowedCheck},
     files::{Batch, FileReading, Task},
     kept::Drawer,
-    mesh::{Elsewhere, Measurement, Sight},
+    mesh::{CartographerTrack, Elsewhere, Measurement, Probe, Sight, touch_temperature_problem},
     prices::Prices,
     queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
@@ -87,7 +87,7 @@ const TILLER: &str = "tiller";
 const KLIPPER_LEFT: &str = "Klippy Disconnected";
 const UNKNOWN_SHAPE: &str = "The server answered in a shape this app does not know.";
 
-const USUAL_OBJECTS: [&str; 17] = [
+const USUAL_OBJECTS: [&str; 18] = [
     objects::WEBHOOKS,
     objects::CONFIGFILE,
     objects::TOOLHEAD,
@@ -103,6 +103,7 @@ const USUAL_OBJECTS: [&str; 17] = [
     objects::PAUSE_RESUME,
     objects::EXCLUDE_OBJECT,
     objects::BED_MESH,
+    objects::CARTOGRAPHER,
     objects::MANUAL_PROBE,
     "idle_timeout",
 ];
@@ -165,6 +166,7 @@ pub struct Session {
     followed_check: Option<FollowedCheck>,
     measurement: Option<Measurement>,
     manual_mesh: Option<crate::mesh::ManualMesh>,
+    cartographer: CartographerTrack,
     elsewhere: Elsewhere,
     known: Extent,
 }
@@ -296,6 +298,7 @@ impl Session {
             followed_check: None,
             measurement: None,
             manual_mesh: None,
+            cartographer: CartographerTrack::default(),
             elsewhere: Elsewhere::default(),
             known: Extent::Overview,
             options,
@@ -353,6 +356,14 @@ impl Session {
         self.manual_mesh
             .as_ref()
             .is_some_and(crate::mesh::ManualMesh::is_between_points)
+    }
+
+    pub(crate) fn is_cartographer_calibrating(&self) -> bool {
+        self.cartographer.is_active()
+    }
+
+    pub(crate) fn cartographer_track(&self) -> &CartographerTrack {
+        &self.cartographer
     }
 
     pub(crate) fn measurement_elsewhere(&self) -> Option<Sight> {
@@ -639,6 +650,10 @@ impl Session {
             self.changes.note(Topic::Mesh);
         }
 
+        if self.cartographer.link_dropped() {
+            self.changes.note(Topic::Mesh);
+        }
+
         self.enter(Phase::Offline);
         self.lose_klipper();
     }
@@ -666,7 +681,7 @@ impl Session {
             self.look_again();
         }
 
-        if self.elsewhere.falls_quiet(now) {
+        if self.elsewhere.falls_quiet(now) || self.cartographer.falls_quiet(now) {
             self.changes.note(Topic::Mesh);
         }
 
@@ -709,6 +724,7 @@ impl Session {
             .chain(spools)
             .chain(lights)
             .chain(self.elsewhere.quiet_at())
+            .chain(self.cartographer.quiet_at())
             .min()
     }
 
@@ -758,6 +774,7 @@ impl Session {
             Action::Receiver(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
             Action::Update(deed) => deed.offer(self),
+            Action::Cartographer(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -798,6 +815,7 @@ impl Session {
 
                 self.note_the_light(action, &ticket);
                 self.note_the_measurement(action, &ticket);
+                self.note_the_cartographer(action, &ticket);
 
                 Ok(ticket)
             }
@@ -972,6 +990,51 @@ impl Session {
             }
 
             self.changes.note(Topic::Mesh);
+        }
+    }
+
+    fn note_the_cartographer(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
+        match action {
+            Action::Cartographer(crate::CartographerDeed::CalibrateScanByHand { model }) => {
+                self.cartographer.started(
+                    crate::CartographerStepKind::ScanByHand,
+                    model.trim().to_ascii_lowercase(),
+                    ticket.id(),
+                );
+                self.changes.note(Topic::Mesh);
+            }
+
+            Action::Cartographer(crate::CartographerDeed::CalibrateTouch { model, .. }) => {
+                self.cartographer.started(
+                    crate::CartographerStepKind::Touch,
+                    model.trim().to_ascii_lowercase(),
+                    ticket.id(),
+                );
+                self.changes.note(Topic::Mesh);
+            }
+
+            Action::Cartographer(crate::CartographerDeed::CalibrateScanByTouch { model }) => {
+                self.cartographer.started(
+                    crate::CartographerStepKind::ScanByTouch,
+                    model.trim().to_ascii_lowercase(),
+                    ticket.id(),
+                );
+                self.changes.note(Topic::Mesh);
+            }
+
+            Action::ByHand(ByHandDeed::Accept) => {
+                if self.cartographer.accepted_by_hand(ticket.id()) {
+                    self.changes.note(Topic::Mesh);
+                }
+            }
+
+            Action::ByHand(ByHandDeed::Abort) => {
+                if self.cartographer.aborted_by_hand() {
+                    self.changes.note(Topic::Mesh);
+                }
+            }
+
+            _ => {}
         }
     }
 
@@ -1632,6 +1695,13 @@ impl Session {
             self.changes.note(Topic::Mesh);
         }
 
+        if self
+            .cartographer
+            .settled(CallId(id), problem.as_ref(), &self.printer)
+        {
+            self.changes.note(Topic::Mesh);
+        }
+
         if let Some(command) = self.typed.remove(&id)
             && let Some(problem) = &problem
         {
@@ -1667,8 +1737,9 @@ impl Session {
             .manual_mesh
             .as_mut()
             .is_some_and(|mesh| mesh.heard(line));
+        let is_told_cartographer = self.cartographer.heard(self.now, line, &self.printer);
 
-        if is_told || is_told_by_hand {
+        if is_told || is_told_by_hand || is_told_cartographer {
             self.changes.note(Topic::Mesh);
         }
     }
@@ -1815,7 +1886,13 @@ impl Session {
 
         let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
         let tells_of_the_mesh = status.raw(objects::BED_MESH).is_some();
+        let tells_of_cartographer = status.raw(objects::CARTOGRAPHER).is_some();
+        let tells_of_config = status.raw(objects::CONFIGFILE).is_some();
+        let tells_of_toolhead = status.raw(objects::TOOLHEAD).is_some();
         let tells_of_manual_probe = status.raw(objects::MANUAL_PROBE).is_some();
+
+        let was_too_hot = touch_temperature_problem(&self.printer);
+        let was_homed = self.printer.toolhead().homed_axes.clone();
 
         self.lights_asked.reported(&status);
         self.printer.merge(status);
@@ -1830,6 +1907,20 @@ impl Session {
 
         if tells_of_manual_probe {
             self.follow_the_manual_probe();
+        }
+
+        let is_cartographer = Probe::of(&self.printer) == Probe::Cartographer;
+        let cartographer_followed = self.cartographer.follow(self.now, &self.printer);
+
+        let cartographer_changed = cartographer_followed
+            || tells_of_cartographer
+            || (is_cartographer
+                && (tells_of_config
+                    || touch_temperature_problem(&self.printer) != was_too_hot
+                    || (tells_of_toolhead && self.printer.toolhead().homed_axes != was_homed)));
+
+        if cartographer_changed {
+            self.changes.note(Topic::Mesh);
         }
 
         if self.options.overview_only {
@@ -2048,7 +2139,11 @@ impl Session {
     fn took_the_console(&mut self, stored: Vec<StoredGcode>) {
         self.elsewhere = Elsewhere::read(self.now, &stored, &self.printer);
 
-        if self.elsewhere.sight().is_some() {
+        let saw_cartographer = self
+            .cartographer
+            .read_history(self.now, &stored, &self.printer);
+
+        if self.elsewhere.sight().is_some() || saw_cartographer {
             self.changes.note(Topic::Mesh);
         }
 
@@ -2309,8 +2404,10 @@ impl Session {
 
             if state != KlippyState::Ready {
                 let had_points_by_hand = self.manual_mesh.take().is_some();
+                let had_cartographer =
+                    self.phase != Phase::Offline && self.cartographer.klipper_left(state);
 
-                if self.elsewhere.forget() || had_points_by_hand {
+                if self.elsewhere.forget() || had_points_by_hand || had_cartographer {
                     self.changes.note(Topic::Mesh);
                 }
             }

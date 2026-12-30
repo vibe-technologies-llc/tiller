@@ -64,6 +64,11 @@ impl Klippy {
                     })
                     .map(str::to_owned),
             );
+
+            if self.probe == SimProbe::Cartographer {
+                names.push("cartographer".to_owned());
+            }
+
             names.extend(self.macros.sections().map(|(name, _)| name));
         }
 
@@ -90,6 +95,7 @@ impl Klippy {
             "gcode" | "mcu" | "heaters" => 0,
             "configfile" => self.config.changes(),
             "bed_mesh" => self.mesh.changes(),
+            "cartographer" if self.probe == SimProbe::Cartographer => self.cartographer.changes(),
             _ if name.starts_with(OBJECT_PREFIX) => self.macros.changes(),
             _ => return None,
         };
@@ -135,6 +141,7 @@ impl Klippy {
             }
 
             "bed_mesh" => self.mesh.status(),
+            "cartographer" if self.probe == SimProbe::Cartographer => self.cartographer.status(),
             "manual_probe" => self
                 .manual_probe
                 .as_ref()

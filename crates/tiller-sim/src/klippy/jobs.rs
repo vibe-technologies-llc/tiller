@@ -5,7 +5,18 @@ use tiller_protocol::objects::JobState;
 
 use super::{Departure, Event, Klippy};
 use crate::{
-    connection::ConnectionId, heater::HeaterName, mesh::Grid, position::Axis, refusal::Refusal,
+    cartographer::{
+        DEFAULT_TOUCH_MAX_NOISY_SAMPLES, DEFAULT_TOUCH_RETRACT_DISTANCE, DEFAULT_TOUCH_Z_OFFSET,
+        LIFT_SPEED, SCAN_SWEEP_DWELL, SCAN_SWEEP_END_Z, SCAN_SWEEP_HIGH_Z, SCAN_SWEEP_LOW_Z,
+        SCAN_SWEEP_SPEED, ScanModel, TouchCalibration, TouchModel, ZERO_REFERENCE_POSITION,
+        format_speed, next_step, scan_model_section, suggested_next_max, touch_model_section,
+    },
+    connection::ConnectionId,
+    heater::HeaterName,
+    mesh::Grid,
+    plant::SimProbe,
+    position::Axis,
+    refusal::Refusal,
 };
 
 const LOOKAHEAD: Duration = Duration::from_secs(1);
@@ -31,6 +42,12 @@ pub(super) enum Step {
     Probe([f64; 2]),
     Probed([f64; 2]),
     FinishMesh { grid: Grid, profile: Option<String> },
+    CartographerScanSweepUp { model: String },
+    CartographerScanSweepDown,
+    CartographerScanSweepFinish { model: String },
+    CartographerTouchScreen(TouchCalibration),
+    CartographerTouchFinish(TouchCalibration),
+    CartographerTouchHomeFinish { z_was_homed: bool },
     QueryEndstops,
     Leave(Departure),
 }
@@ -235,6 +252,13 @@ impl Klippy {
             Step::Line(line) => self.execute(&line, job),
 
             Step::SeekEndstop(axis) => {
+                if axis == Axis::Z
+                    && self.probe == SimProbe::Cartographer
+                    && !self.cartographer.has_scan_model()
+                {
+                    return Err(Refusal::CartographerModelNotLoaded { kind: "Scan" });
+                }
+
                 self.toolhead.seek_endstop(axis);
                 self.idle.note_motion(self.now);
                 Ok(Some(Wait::Motion))
@@ -287,6 +311,42 @@ impl Klippy {
                 DONE
             }
 
+            Step::CartographerScanSweepUp { .. } => {
+                if !self.is_ready() {
+                    return Err(Refusal::ProbingInterrupted);
+                }
+
+                self.probe_move([None, None, Some(SCAN_SWEEP_HIGH_Z)], LIFT_SPEED)?;
+                Ok(Some(Wait::Motion))
+            }
+
+            Step::CartographerScanSweepDown => {
+                if !self.is_ready() {
+                    return Err(Refusal::ProbingInterrupted);
+                }
+
+                self.toolhead.dwell(SCAN_SWEEP_DWELL);
+                self.probe_move([None, None, Some(SCAN_SWEEP_LOW_Z)], SCAN_SWEEP_SPEED)?;
+                self.toolhead.dwell(SCAN_SWEEP_DWELL);
+                Ok(Some(Wait::Motion))
+            }
+
+            Step::CartographerScanSweepFinish { model } => {
+                self.finish_cartographer_scan_sweep(&model)
+            }
+
+            Step::CartographerTouchScreen(calibration) => {
+                self.run_cartographer_touch_screen(&calibration)
+            }
+
+            Step::CartographerTouchFinish(calibration) => {
+                self.finish_cartographer_touch(&calibration)
+            }
+
+            Step::CartographerTouchHomeFinish { z_was_homed } => {
+                self.finish_cartographer_touch_home(z_was_homed)
+            }
+
             Step::QueryEndstops => {
                 job.answer = self.read_endstops();
                 DONE
@@ -298,6 +358,197 @@ impl Klippy {
                 DONE
             }
         }
+    }
+
+    fn finish_cartographer_scan_sweep(&mut self, model: &str) -> Outcome {
+        if !self.is_ready() {
+            return Err(Refusal::ProbingInterrupted);
+        }
+
+        self.probe_move([None, None, Some(SCAN_SWEEP_END_Z)], LIFT_SPEED)?;
+
+        let fitted = ScanModel::default();
+        let written = fitted.written_options();
+
+        self.config
+            .change()
+            .change(scan_model_section(model), Some(written));
+        self.cartographer.change().save_scan_model(model, fitted);
+        self.respond(format!(
+            "Scan model '{model}' has been saved for the current session.\n\
+             The <a class=\"command\">SAVE_CONFIG</a> command will update the printer config file and restart the printer."
+        ));
+        DONE
+    }
+
+    fn run_cartographer_touch_screen(&mut self, calibration: &TouchCalibration) -> Outcome {
+        if !self.is_ready() {
+            if !calibration.z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(Refusal::ProbingInterrupted);
+        }
+
+        if let Err(refusal) = self.check_cartographer_touch_temperature() {
+            if !calibration.z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(refusal);
+        }
+
+        let current_z = self.toolhead.commanded()[2];
+        let top_z = current_z.max(DEFAULT_TOUCH_RETRACT_DISTANCE);
+        let contact_z = (top_z - DEFAULT_TOUCH_RETRACT_DISTANCE).max(0.0);
+
+        if current_z < DEFAULT_TOUCH_RETRACT_DISTANCE {
+            self.probe_move([None, None, Some(top_z)], LIFT_SPEED)?;
+        }
+
+        self.probe_move([None, None, Some(contact_z)], calibration.speed)?;
+        self.probe_move([None, None, Some(top_z)], LIFT_SPEED)?;
+        Ok(Some(Wait::Motion))
+    }
+
+    fn finish_cartographer_touch(&mut self, calibration: &TouchCalibration) -> Outcome {
+        if !self.is_ready() {
+            if !calibration.z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(Refusal::ProbingInterrupted);
+        }
+
+        if let Err(refusal) = self.check_cartographer_touch_temperature() {
+            if !calibration.z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(refusal);
+        }
+
+        let screening_samples = calibration.samples + DEFAULT_TOUCH_MAX_NOISY_SAMPLES;
+
+        if self.cartographer.touch_fails() {
+            self.respond(format!(
+                "Screening {}: ✗ best=0.025mm ({screening_samples} samples)",
+                calibration.start
+            ));
+
+            if calibration.max > calibration.start {
+                self.respond(format!(
+                    "Screening {}: ✗ best=0.025mm ({screening_samples} samples)",
+                    calibration.max
+                ));
+            }
+
+            if !calibration.z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            let next_max = suggested_next_max(calibration.max);
+
+            self.respond(format!(
+                "Failed to find reliable threshold in range {}-{}.\n\
+                 Try increasing MAX:\n\
+                 <a class=\"command\">CARTOGRAPHER_TOUCH_CALIBRATE START={} MAX={next_max}</a>",
+                calibration.start, calibration.max, calibration.max
+            ));
+            return DONE;
+        }
+
+        let threshold = if calibration.start < calibration.max {
+            self.respond(format!(
+                "Screening {}: ✗ best=0.025mm ({screening_samples} samples)",
+                calibration.start
+            ));
+            (calibration.start + next_step(calibration.start)).min(calibration.max)
+        } else {
+            calibration.start
+        };
+
+        self.respond(format!(
+            "Screening {threshold}: ✓ best=0.004mm ({screening_samples} samples)"
+        ));
+        self.respond(format!(
+            "Threshold {threshold} looks promising, verifying with {} touch samples...",
+            calibration.verification_samples
+        ));
+        self.respond(format!(
+            "Verification {threshold}: ✓ ({} samples)\n  \
+             maximum 0.002000, minimum -0.001000, range 0.003000,\n  \
+             average 0.000500, median 0.000500,\n  \
+             standard deviation 0.001000",
+            calibration.verification_samples
+        ));
+        self.respond(format!(
+            "Threshold {threshold} verified: 0.003mm median range across {} samples",
+            calibration.verification_samples
+        ));
+
+        if !calibration.z_was_homed {
+            self.toolhead.clear_z_homing_state();
+        }
+
+        let speed_text = format_speed(calibration.speed);
+
+        self.respond(format!(
+            "Calibration complete: threshold={threshold}, speed={speed_text}"
+        ));
+
+        let fitted = TouchModel {
+            threshold,
+            speed: calibration.speed,
+            z_offset: DEFAULT_TOUCH_Z_OFFSET,
+            samples: calibration.samples,
+            sample_range: calibration.sample_range,
+        };
+
+        self.config.change().change(
+            touch_model_section(&calibration.model),
+            Some(fitted.written_options()),
+        );
+        self.cartographer
+            .change()
+            .save_touch_model(&calibration.model, fitted);
+        self.respond(format!(
+            "Touch model '{}' has been saved for the current session.\n\
+             The <a class=\"command\">SAVE_CONFIG</a> command will update the printer config file and restart the printer.",
+            calibration.model
+        ));
+        DONE
+    }
+
+    fn finish_cartographer_touch_home(&mut self, z_was_homed: bool) -> Outcome {
+        if !self.is_ready() {
+            if !z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(Refusal::ProbingInterrupted);
+        }
+
+        if let Err(refusal) = self.check_cartographer_touch_temperature() {
+            if !z_was_homed {
+                self.toolhead.clear_z_homing_state();
+            }
+
+            return Err(refusal);
+        }
+
+        self.set_forced_z_position(0.0);
+        self.cartographer.change().set_last_touch_z(0.0);
+
+        let [x, y] = ZERO_REFERENCE_POSITION;
+        let verb = if z_was_homed {
+            "adjusted z by"
+        } else {
+            "set z to"
+        };
+
+        self.respond(format!("Touch home at ({x:.3}, {y:.3}) {verb} 0.000 mm"));
+        DONE
     }
 
     pub(super) fn probing_steps(

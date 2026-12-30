@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use crate::{
+    cartographer::{ScanModels, TouchModels},
     config_on_disk::ConfigOnDisk,
     include::IncludedMacro,
     mesh::{Dent, Profiles, factory_profiles},
@@ -48,6 +49,8 @@ pub struct Powers {
 pub struct Saved {
     pub meshes: Profiles,
     pub endstops: [f64; 3],
+    pub scan_models: ScanModels,
+    pub touch_models: TouchModels,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,6 +59,13 @@ pub enum SimProbe {
     Ordinary,
     Cartographer,
     None,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TouchOutcome {
+    #[default]
+    FindsThreshold,
+    NoThreshold,
 }
 
 #[derive(Clone, Debug)]
@@ -74,6 +84,7 @@ pub struct Plant {
     pub longest_extrusion: f64,
     pub mesh_radius: Option<f64>,
     pub probe: SimProbe,
+    pub touch_outcome: TouchOutcome,
 }
 
 impl Plant {
@@ -99,6 +110,8 @@ impl Default for Plant {
             saved: Saved {
                 meshes: factory_profiles(),
                 endstops: ENDSTOPS,
+                scan_models: ScanModels::new(),
+                touch_models: TouchModels::new(),
             },
             dent: None,
             is_config_protected: false,
@@ -108,6 +121,7 @@ impl Default for Plant {
             longest_extrusion: MAX_EXTRUDE_ONLY_DISTANCE,
             mesh_radius: None,
             probe: SimProbe::Ordinary,
+            touch_outcome: TouchOutcome::FindsThreshold,
         }
     }
 }

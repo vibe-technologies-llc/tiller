@@ -180,6 +180,19 @@ impl Toolhead {
         self.is_homed[axis.index()] = true;
     }
 
+    pub fn set_z_position(&mut self, z: f64) {
+        let index = Axis::Z.index();
+
+        self.commanded[index] = z;
+        self.is_homed[index] = true;
+        self.is_enabled[index] = true;
+        self.motion.push(self.commanded, self.commanded, 0.0);
+    }
+
+    pub fn clear_z_homing_state(&mut self) {
+        self.is_homed[Axis::Z.index()] = false;
+    }
+
     fn check_limits(&self, target: Position, step: Position) -> Result<(), Refusal> {
         for index in Axis::ALL.map(Axis::index) {
             if step[index] == 0.0 {

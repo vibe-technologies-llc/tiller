@@ -129,6 +129,38 @@ pub enum Refusal {
     UnknownVariable { name: String },
     #[error("Unable to parse '{value}' as a literal: malformed node or string in '{line}'")]
     NotALiteral { value: String, line: String },
+
+    #[error("Must home x and y before calibration")]
+    CartographerNotHomedXY,
+    #[error("Must home x and y before touch homing")]
+    CartographerTouchHomeNotHomedXY,
+    #[error("Z axis must be homed before probing")]
+    CartographerZNotHomed,
+    #[error("{kind} model not loaded.")]
+    CartographerModelNotLoaded { kind: &'static str },
+    #[error("{kind} model {name} not found")]
+    CartographerModelNotFound { kind: &'static str, name: String },
+    #[error("Nozzle temperature must be below {max_temp}C, was {actual:.1}C")]
+    CartographerTooHot { max_temp: i64, actual: f64 },
+    #[error("Invalid choice '{value}' for parameter '{parameter}'. Valid choices are: {valid}")]
+    CartographerInvalidChoice {
+        value: String,
+        parameter: &'static str,
+        valid: &'static str,
+    },
+    #[error("MAX ({max}) must be >= START ({start})")]
+    CartographerMaxBelowStart { max: u32, start: u32 },
+    #[error(
+        "SAMPLES ({samples}) exceeds the configured max_samples ({max_samples}). Reduce SAMPLES or increase max_samples in [cartographer touch]."
+    )]
+    CartographerTooManySamples { samples: u32, max_samples: u32 },
+    #[error("MAX_VERIFY_RANGE ({max_verify_range}) must be >= SAMPLE_RANGE ({sample_range})")]
+    CartographerVerifyRangeTooSmall {
+        max_verify_range: f64,
+        sample_range: f64,
+    },
+    #[error("MAX_VERIFY_RANGE ({max_verify_range}) must be <= SAMPLE_RANGE * 4 ({limit})")]
+    CartographerVerifyRangeTooLarge { max_verify_range: f64, limit: f64 },
 }
 
 fn coordinates(target: &Position) -> String {

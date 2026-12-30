@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, path::Path};
 use serde_json::{Map, Value, json};
 
 use crate::{
+    cartographer,
     heater::{COLDEST, COLDEST_EXTRUSION, HOTTEST_BED, HOTTEST_EXTRUDER},
     idle::IDLE_TIMEOUT,
     led::{CHAIN_COUNT, LED_OBJECT},
@@ -37,17 +38,7 @@ impl ConfigFile {
         match probe {
             SimProbe::Ordinary => {}
 
-            SimProbe::Cartographer => {
-                sections.remove("probe");
-                sections.insert(
-                    "cartographer".to_owned(),
-                    json!({
-                        "mcu": "cartographer",
-                        "x_offset": 0.0,
-                        "y_offset": 21.1,
-                    }),
-                );
-            }
+            SimProbe::Cartographer => cartographer::config_sections(&mut sections),
 
             SimProbe::None => {
                 sections.remove("probe");
@@ -72,6 +63,22 @@ impl ConfigFile {
 
             settings.insert(name.to_lowercase(), surface.options());
             raw.insert(name, surface.written_options());
+        }
+
+        if probe == SimProbe::Cartographer {
+            for (model_name, model) in &saved.scan_models {
+                let name = cartographer::scan_model_section(model_name);
+
+                settings.insert(name.to_lowercase(), model.options());
+                raw.insert(name, model.written_options());
+            }
+
+            for (model_name, model) in &saved.touch_models {
+                let name = cartographer::touch_model_section(model_name);
+
+                settings.insert(name.to_lowercase(), model.options());
+                raw.insert(name, model.written_options());
+            }
         }
 
         Self {

@@ -14,6 +14,7 @@ use tiller_protocol::KlippyState;
 pub use self::jobs::Asker;
 use self::jobs::Jobs;
 use crate::{
+    cartographer::Cartographer,
     config_file::ConfigFile,
     counted::Counted,
     display::Display,
@@ -99,6 +100,7 @@ pub struct Klippy {
     idle: Idle,
     exclusion: ExcludeObject,
     mesh: Counted<BedMesh>,
+    cartographer: Counted<Cartographer>,
     manual_probe: Option<ActiveManualProbe>,
     probe: SimProbe,
     led: Led,
@@ -152,6 +154,11 @@ impl Klippy {
             idle: Idle::default(),
             exclusion: ExcludeObject::default(),
             mesh: Counted::new(BedMesh::new(&plant.saved.meshes, plant.dent)),
+            cartographer: Counted::new(Cartographer::new(
+                &plant.saved.scan_models,
+                &plant.saved.touch_models,
+                plant.touch_outcome == crate::plant::TouchOutcome::NoThreshold,
+            )),
             manual_probe: None,
             probe: plant.probe,
             led: Led::default(),
@@ -231,6 +238,10 @@ impl Klippy {
 
     pub fn protect_config(&mut self) {
         self.is_config_protected = true;
+    }
+
+    pub fn set_cartographer_touch_fails(&mut self, fails: bool) {
+        self.cartographer.change().set_touch_fails(fails);
     }
 
     pub fn note_filament(&mut self, has_filament: bool) {

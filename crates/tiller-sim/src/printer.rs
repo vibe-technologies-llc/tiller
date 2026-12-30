@@ -236,6 +236,26 @@ impl SimulatedPrinter {
         self.plant.probe = crate::plant::SimProbe::Cartographer;
     }
 
+    pub fn fail_cartographer_touch(&mut self) {
+        self.set_cartographer_touch_fails(true);
+    }
+
+    pub fn allow_cartographer_touch(&mut self) {
+        self.set_cartographer_touch_fails(false);
+    }
+
+    fn set_cartographer_touch_fails(&mut self, fails: bool) {
+        self.plant.touch_outcome = if fails {
+            crate::plant::TouchOutcome::NoThreshold
+        } else {
+            crate::plant::TouchOutcome::FindsThreshold
+        };
+
+        if let Some(klippy) = self.klippy() {
+            klippy.set_cartographer_touch_fails(fails);
+        }
+    }
+
     pub fn without_probe(&mut self) {
         self.plant.probe = crate::plant::SimProbe::None;
     }

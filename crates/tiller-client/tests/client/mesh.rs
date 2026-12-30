@@ -1,4 +1,5 @@
 mod by_hand;
+mod cartographer;
 mod elsewhere;
 
 use std::time::Duration;

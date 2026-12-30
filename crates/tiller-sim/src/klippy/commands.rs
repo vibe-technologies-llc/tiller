@@ -7,7 +7,8 @@ use super::{
     jobs::{DONE, Job, Outcome, Step, Wait, lines},
 };
 use crate::{
-    command::Command, heater::HeaterName, macros::RemoteCall, position::Axis, refusal::Refusal,
+    command::Command, heater::HeaterName, macros::RemoteCall, plant::SimProbe, position::Axis,
+    refusal::Refusal,
 };
 
 const RESTART_DWELL_SECONDS: f64 = 0.5;
@@ -139,10 +140,18 @@ impl Klippy {
             ("ACCEPT", "Accept the current Z position"),
             ("TESTZ", "Move to new Z height"),
         ]);
+        let cartographer = (self.probe == SimProbe::Cartographer).then_some([
+            ("CARTOGRAPHER_SCAN_CALIBRATE", "Run the scan calibration"),
+            ("CARTOGRAPHER_SCAN_MODEL", "Manage saved scan models"),
+            ("CARTOGRAPHER_TOUCH_CALIBRATE", "Run the touch calibration"),
+            ("CARTOGRAPHER_TOUCH_HOME", "Touch the bed to home Z axis"),
+            ("CARTOGRAPHER_TOUCH_MODEL", "Manage saved touch models"),
+        ]);
 
         COMMANDS_WITH_HELP
             .into_iter()
             .chain(manual_probe.into_iter().flatten())
+            .chain(cartographer.into_iter().flatten())
             .chain(self.macros.help())
     }
 
@@ -235,10 +244,31 @@ impl Klippy {
             "BED_MESH_CALIBRATE" => self.calibrate_mesh(command, job),
             "BED_MESH_PROFILE" => self.manage_mesh_profile(command),
             "BED_MESH_CLEAR" => done(|| self.mesh.change().clear()),
+
+            "CARTOGRAPHER_SCAN_CALIBRATE" if self.probe == SimProbe::Cartographer => {
+                self.cartographer_scan_calibrate(command, job)
+            }
+
+            "CARTOGRAPHER_TOUCH_CALIBRATE" if self.probe == SimProbe::Cartographer => {
+                self.cartographer_touch_calibrate(command, job)
+            }
+
+            "CARTOGRAPHER_SCAN_MODEL" if self.probe == SimProbe::Cartographer => {
+                self.cartographer_scan_model(command)
+            }
+
+            "CARTOGRAPHER_TOUCH_MODEL" if self.probe == SimProbe::Cartographer => {
+                self.cartographer_touch_model(command)
+            }
+
+            "CARTOGRAPHER_TOUCH_HOME" if self.probe == SimProbe::Cartographer => {
+                self.cartographer_touch_home(job)
+            }
+
             "MANUAL_PROBE" => self.start_manual_probe(command),
             "TESTZ" if self.manual_probe.is_some() => self.testz(command),
-            "ACCEPT" | "NEXT" if self.manual_probe.is_some() => self.accept_manual_probe(),
-            "ABORT" if self.manual_probe.is_some() => self.abort_manual_probe(),
+            "ACCEPT" | "NEXT" if self.manual_probe.is_some() => self.accept_manual_probe(job),
+            "ABORT" if self.manual_probe.is_some() => self.abort_manual_probe(job),
 
             "M73" => self.set_progress(command),
             "M117" => done(|| self.display.show(command.raw_parameters_after("M117"))),

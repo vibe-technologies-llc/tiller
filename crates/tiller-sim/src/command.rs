@@ -168,6 +168,20 @@ impl Command {
         Ok(number)
     }
 
+    pub fn whole_from(&self, name: &'static str, lowest: i64) -> Result<Option<i64>, Refusal> {
+        let number = self.whole(name)?;
+
+        if number.is_some_and(|number| number < lowest) {
+            return Err(Refusal::BelowMinimum {
+                line: self.line.clone(),
+                name,
+                limit: lowest.to_string(),
+            });
+        }
+
+        Ok(number)
+    }
+
     pub fn whole_within(
         &self,
         name: &'static str,

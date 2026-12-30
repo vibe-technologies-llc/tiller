@@ -2,9 +2,18 @@ use serde_json::json;
 
 use super::{
     Departure, Event, Klippy,
-    jobs::{DONE, Job, Outcome},
+    jobs::{DONE, Job, Outcome, Step, Wait},
 };
 use crate::{
+    cartographer::{
+        DEFAULT_MODEL, DEFAULT_TOUCH_MAX, DEFAULT_TOUCH_MAX_SAMPLES,
+        DEFAULT_TOUCH_RETRACT_DISTANCE, DEFAULT_TOUCH_SAMPLE_RANGE, DEFAULT_TOUCH_SAMPLES,
+        DEFAULT_TOUCH_SPEED, DEFAULT_TOUCH_START, DEFAULT_TOUCH_VERIFICATION_SAMPLES,
+        FORCE_HOME_Z_OFFSET, LIFT_SPEED, MAX_TOUCH_TEMPERATURE, MAX_TOUCH_TEMPERATURE_EPSILON,
+        SCAN_SWEEP_LOW_Z, TOUCH_HOME_Z_HOP, TRAVEL_SPEED, TouchCalibration, X_OFFSET, Y_OFFSET,
+        ZERO_REFERENCE_POSITION, format_distance, format_speed, scan_model_section,
+        touch_model_section,
+    },
     command::Command,
     config_file::{POSITION_OF_THE_ENDSTOP, Z_STEPPER, mesh_section},
     heater::HeaterName,
@@ -18,7 +27,7 @@ use crate::{
     plant::{Saved, SimProbe},
     position::Axis,
     refusal::Refusal,
-    toolhead::LONGEST_SMOOTH_TIME,
+    toolhead::{AXIS_MAXIMUM, LONGEST_SMOOTH_TIME},
 };
 
 const FAN_FULL: f64 = 255.0;
@@ -316,7 +325,7 @@ impl Klippy {
         };
 
         if let Err(refusal) = self.move_manual_probe_z(next_z, speed) {
-            let _ = self.finalize_manual_probe(false);
+            let _ = self.finalize_manual_probe(false, None);
 
             return Err(refusal);
         }
@@ -336,7 +345,7 @@ impl Klippy {
         DONE
     }
 
-    pub(super) fn accept_manual_probe(&mut self) -> Outcome {
+    pub(super) fn accept_manual_probe(&mut self, job: &mut Job) -> Outcome {
         let position = self.toolhead.commanded();
         let can_accept = self
             .manual_probe
@@ -349,18 +358,18 @@ impl Klippy {
                  nozzle prior to running ACCEPT.",
             );
 
-            let _ = self.finalize_manual_probe(false);
+            let _ = self.finalize_manual_probe(false, None);
 
             return DONE;
         }
 
-        self.finalize_manual_probe(true)?;
+        self.finalize_manual_probe(true, Some(job))?;
 
         DONE
     }
 
-    pub(super) fn abort_manual_probe(&mut self) -> Outcome {
-        let _ = self.finalize_manual_probe(false);
+    pub(super) fn abort_manual_probe(&mut self, _job: &mut Job) -> Outcome {
+        let _ = self.finalize_manual_probe(false, None);
 
         DONE
     }
@@ -391,7 +400,11 @@ impl Klippy {
         self.probe_move([None, None, Some(target_z)], speed)
     }
 
-    fn finalize_manual_probe(&mut self, success: bool) -> Result<(), Refusal> {
+    fn finalize_manual_probe(
+        &mut self,
+        success: bool,
+        job: Option<&mut Job>,
+    ) -> Result<(), Refusal> {
         let Some(active) = self.manual_probe.take() else {
             return Ok(());
         };
@@ -401,6 +414,25 @@ impl Klippy {
             Finalizer::ManualProbe => {
                 if let Some(z) = accepted_z {
                     self.respond_info(&format!("Z position is {z:.3}"));
+                }
+            }
+
+            Finalizer::CartographerScan { model } => {
+                if accepted_z.is_none() {
+                    self.toolhead.clear_z_homing_state();
+                    return Ok(());
+                }
+
+                self.set_forced_z_position(SCAN_SWEEP_LOW_Z);
+
+                if let Some(job) = job {
+                    job.run_next([
+                        Step::CartographerScanSweepUp {
+                            model: model.clone(),
+                        },
+                        Step::CartographerScanSweepDown,
+                        Step::CartographerScanSweepFinish { model },
+                    ]);
                 }
             }
 
@@ -493,7 +525,11 @@ impl Klippy {
         let way = self.endstops_to_save[Z] - self.toolhead.endstop(Axis::Z);
         let has_moved_the_endstop = way.abs() > f64::EPSILON;
 
-        if self.mesh.profiles().is_empty() && !has_moved_the_endstop {
+        if self.mesh.profiles().is_empty()
+            && !has_moved_the_endstop
+            && self.cartographer.scan_models().is_empty()
+            && self.cartographer.touch_models().is_empty()
+        {
             return DONE;
         }
 
@@ -504,8 +540,300 @@ impl Klippy {
         self.events.push(Event::Saved(Saved {
             meshes: self.mesh.profiles().clone(),
             endstops: self.endstops_to_save,
+            scan_models: self.cartographer.scan_models().clone(),
+            touch_models: self.cartographer.touch_models().clone(),
         }));
         self.leave(Departure::Restart, job)
+    }
+
+    pub(super) fn set_forced_z_position(&mut self, z: f64) {
+        self.toolhead.set_z_position(z);
+        self.forget_last_move();
+        self.moves.note_homed(Axis::Z.index());
+    }
+
+    pub(super) fn check_cartographer_touch_temperature(&self) -> Result<(), Refusal> {
+        let actual = self.extruder.reading().max(self.extruder.target());
+        let limit = f64::from(i32::try_from(MAX_TOUCH_TEMPERATURE).unwrap_or(150));
+
+        if actual > limit + MAX_TOUCH_TEMPERATURE_EPSILON {
+            return Err(Refusal::CartographerTooHot {
+                max_temp: MAX_TOUCH_TEMPERATURE,
+                actual,
+            });
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn cartographer_scan_calibrate(
+        &mut self,
+        command: &Command,
+        job: &mut Job,
+    ) -> Outcome {
+        let model = command
+            .text("MODEL")
+            .unwrap_or(DEFAULT_MODEL)
+            .to_ascii_lowercase();
+        let raw_method = command.text("METHOD").unwrap_or("manual");
+        let method = match raw_method.to_ascii_lowercase().as_str() {
+            "manual" => "manual",
+            "touch" => "touch",
+
+            _ => {
+                return Err(Refusal::CartographerInvalidChoice {
+                    value: raw_method.to_owned(),
+                    parameter: "METHOD",
+                    valid: "'touch', 'manual'",
+                });
+            }
+        };
+
+        if !self.toolhead.is_homed(Axis::X) || !self.toolhead.is_homed(Axis::Y) {
+            return Err(Refusal::CartographerNotHomedXY);
+        }
+
+        let [ref_x, ref_y] = ZERO_REFERENCE_POSITION;
+
+        self.probe_move([Some(ref_x), Some(ref_y), None], TRAVEL_SPEED)?;
+
+        if method == "touch" {
+            if !self.toolhead.is_homed(Axis::Z) {
+                return Err(Refusal::CartographerZNotHomed);
+            }
+
+            if !self.cartographer.has_touch_model() {
+                return Err(Refusal::CartographerModelNotLoaded { kind: "Touch" });
+            }
+
+            self.check_cartographer_touch_temperature()?;
+
+            let current = self.toolhead.commanded();
+
+            if current[Z] < DEFAULT_TOUCH_RETRACT_DISTANCE {
+                self.probe_move(
+                    [None, None, Some(DEFAULT_TOUCH_RETRACT_DISTANCE)],
+                    LIFT_SPEED,
+                )?;
+            }
+
+            self.probe_move([None, None, Some(0.0)], DEFAULT_TOUCH_SPEED)?;
+            self.probe_move(
+                [None, None, Some(DEFAULT_TOUCH_RETRACT_DISTANCE)],
+                LIFT_SPEED,
+            )?;
+            self.set_forced_z_position(DEFAULT_TOUCH_RETRACT_DISTANCE);
+            self.probe_move(
+                [Some(ref_x - X_OFFSET), Some(ref_y - Y_OFFSET), None],
+                TRAVEL_SPEED,
+            )?;
+            job.run_next([
+                Step::CartographerScanSweepUp {
+                    model: model.clone(),
+                },
+                Step::CartographerScanSweepDown,
+                Step::CartographerScanSweepFinish { model },
+            ]);
+            return Ok(Some(Wait::Motion));
+        }
+
+        if self.manual_probe.is_some() {
+            return Err(Refusal::AlreadyInManualProbe);
+        }
+
+        self.set_forced_z_position(AXIS_MAXIMUM[Z] - FORCE_HOME_Z_OFFSET);
+        self.respond("Triggering manual probe, please bring nozzle to 0.1mm above the bed");
+        self.begin_manual_probe(DEFAULT_SPEED, Finalizer::CartographerScan { model });
+        DONE
+    }
+
+    pub(super) fn cartographer_touch_calibrate(
+        &mut self,
+        command: &Command,
+        job: &mut Job,
+    ) -> Outcome {
+        let model = command
+            .text("MODEL")
+            .unwrap_or(DEFAULT_MODEL)
+            .to_ascii_lowercase();
+        let speed = command
+            .number_within("SPEED", 1.0, 5.0)?
+            .unwrap_or(DEFAULT_TOUCH_SPEED);
+        let start = u32::try_from(
+            command
+                .whole_from("START", 100)?
+                .unwrap_or(i64::from(DEFAULT_TOUCH_START)),
+        )
+        .unwrap_or(u32::MAX);
+        let max = u32::try_from(
+            command
+                .whole_from("MAX", 100)?
+                .unwrap_or(i64::from(DEFAULT_TOUCH_MAX)),
+        )
+        .unwrap_or(u32::MAX);
+        let samples = u32::try_from(
+            command
+                .whole_from("SAMPLES", 3)?
+                .unwrap_or(i64::from(DEFAULT_TOUCH_SAMPLES)),
+        )
+        .unwrap_or(u32::MAX);
+        let sample_range = command
+            .number_within("SAMPLE_RANGE", 0.001, 0.015)?
+            .unwrap_or(DEFAULT_TOUCH_SAMPLE_RANGE);
+        let max_verify_range = command
+            .number("MAX_VERIFY_RANGE")?
+            .unwrap_or(sample_range * 2.0);
+        let verification_samples = u32::try_from(
+            command
+                .whole_within("VERIFICATION_SAMPLES", 3, 20)?
+                .unwrap_or(i64::from(DEFAULT_TOUCH_VERIFICATION_SAMPLES)),
+        )
+        .unwrap_or(DEFAULT_TOUCH_VERIFICATION_SAMPLES);
+
+        if max < start {
+            return Err(Refusal::CartographerMaxBelowStart { max, start });
+        }
+
+        if samples > DEFAULT_TOUCH_MAX_SAMPLES {
+            return Err(Refusal::CartographerTooManySamples {
+                samples,
+                max_samples: DEFAULT_TOUCH_MAX_SAMPLES,
+            });
+        }
+
+        if max_verify_range < sample_range {
+            return Err(Refusal::CartographerVerifyRangeTooSmall {
+                max_verify_range,
+                sample_range,
+            });
+        }
+
+        if max_verify_range > sample_range * 4.0 {
+            return Err(Refusal::CartographerVerifyRangeTooLarge {
+                max_verify_range,
+                limit: sample_range * 4.0,
+            });
+        }
+
+        if !self.toolhead.is_homed(Axis::X) || !self.toolhead.is_homed(Axis::Y) {
+            return Err(Refusal::CartographerNotHomedXY);
+        }
+
+        let [ref_x, ref_y] = ZERO_REFERENCE_POSITION;
+
+        self.probe_move([Some(ref_x), Some(ref_y), None], TRAVEL_SPEED)?;
+        self.respond(format!(
+            "Starting touch calibration (speed={}, range={start}-{max})",
+            format_speed(speed)
+        ));
+        self.respond(format!(
+            "Screening: {samples} samples within {}mm range. Verification: {verification_samples} samples within {}mm range",
+            format_distance(sample_range),
+            format_distance(max_verify_range)
+        ));
+
+        let z_was_homed = self.toolhead.is_homed(Axis::Z);
+
+        if !z_was_homed {
+            self.set_forced_z_position(AXIS_MAXIMUM[Z] - FORCE_HOME_Z_OFFSET);
+        }
+
+        let calibration = TouchCalibration {
+            model,
+            speed,
+            start,
+            max,
+            samples,
+            sample_range,
+            max_verify_range,
+            verification_samples,
+            z_was_homed,
+        };
+
+        job.run_next([
+            Step::CartographerTouchScreen(calibration.clone()),
+            Step::CartographerTouchFinish(calibration),
+        ]);
+        Ok(Some(Wait::Motion))
+    }
+
+    pub(super) fn cartographer_scan_model(&mut self, command: &Command) -> Outcome {
+        if let Some(load) = command.text("LOAD") {
+            let name = load.to_ascii_lowercase();
+
+            self.respond(format!("Loading scan model: {name}"));
+            self.cartographer.change().load_scan_model(&name)?;
+            return DONE;
+        }
+
+        if let Some(remove) = command.text("REMOVE") {
+            let name = remove.to_ascii_lowercase();
+
+            self.respond(format!("Removing scan model: {name}"));
+            self.config.change().change(scan_model_section(&name), None);
+            self.cartographer.change().remove_scan_model(&name);
+            return DONE;
+        }
+
+        let available = self.cartographer.scan_names();
+
+        self.respond(format!("Available scan models: {available}"));
+        DONE
+    }
+
+    pub(super) fn cartographer_touch_model(&mut self, command: &Command) -> Outcome {
+        if let Some(load) = command.text("LOAD") {
+            let name = load.to_ascii_lowercase();
+
+            self.respond(format!("Loading touch model: {name}"));
+            self.cartographer.change().load_touch_model(&name)?;
+            return DONE;
+        }
+
+        if let Some(remove) = command.text("REMOVE") {
+            let name = remove.to_ascii_lowercase();
+
+            self.respond(format!("Removing touch model: {name}"));
+            self.config
+                .change()
+                .change(touch_model_section(&name), None);
+            self.cartographer.change().remove_touch_model(&name);
+            return DONE;
+        }
+
+        let available = self.cartographer.touch_names();
+
+        self.respond(format!("Available touch models: {available}"));
+        DONE
+    }
+
+    pub(super) fn cartographer_touch_home(&mut self, job: &mut Job) -> Outcome {
+        if !self.toolhead.is_homed(Axis::X) || !self.toolhead.is_homed(Axis::Y) {
+            return Err(Refusal::CartographerTouchHomeNotHomedXY);
+        }
+
+        if !self.cartographer.has_touch_model() {
+            return Err(Refusal::CartographerModelNotLoaded { kind: "Touch" });
+        }
+
+        self.check_cartographer_touch_temperature()?;
+
+        let z_was_homed = self.toolhead.is_homed(Axis::Z);
+
+        if !z_was_homed {
+            self.set_forced_z_position(AXIS_MAXIMUM[Z] - FORCE_HOME_Z_OFFSET);
+        }
+
+        let z_hop = (self.toolhead.commanded()[Z] + TOUCH_HOME_Z_HOP).min(AXIS_MAXIMUM[Z]);
+        let contact_z = (z_hop - DEFAULT_TOUCH_RETRACT_DISTANCE).max(0.0);
+        let [ref_x, ref_y] = ZERO_REFERENCE_POSITION;
+
+        self.probe_move([None, None, Some(z_hop)], LIFT_SPEED)?;
+        self.probe_move([Some(ref_x), Some(ref_y), None], TRAVEL_SPEED)?;
+        self.probe_move([None, None, Some(contact_z)], DEFAULT_TOUCH_SPEED)?;
+        self.probe_move([None, None, Some(z_hop)], LIFT_SPEED)?;
+        job.run_next([Step::CartographerTouchHomeFinish { z_was_homed }]);
+        Ok(Some(Wait::Motion))
     }
 
     pub(super) fn apply_offset_to_the_endstop(&mut self) {

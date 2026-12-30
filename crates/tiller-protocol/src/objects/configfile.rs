@@ -31,6 +31,15 @@ pub struct OutputPinSettings {
     pub static_value: Option<f64>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct CartographerTouchSettings {
+    pub unsafe_max_touch_temperature: Option<f64>,
+    pub samples: Option<u32>,
+    pub max_samples: Option<u32>,
+    pub sample_range: Option<f64>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct LightSettings {

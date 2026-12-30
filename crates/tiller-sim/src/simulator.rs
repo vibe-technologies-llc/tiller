@@ -158,6 +158,14 @@ impl Simulator {
         self.act(SimulatedPrinter::with_cartographer)
     }
 
+    pub fn fail_cartographer_touch(&self) -> Result<(), SimError> {
+        self.act(SimulatedPrinter::fail_cartographer_touch)
+    }
+
+    pub fn allow_cartographer_touch(&self) -> Result<(), SimError> {
+        self.act(SimulatedPrinter::allow_cartographer_touch)
+    }
+
     pub fn without_probe(&self) -> Result<(), SimError> {
         self.act(SimulatedPrinter::without_probe)
     }

@@ -21,6 +21,7 @@ pub struct ManualMesh {
 pub enum Finalizer {
     ManualProbe,
     BedMesh(ManualMesh),
+    CartographerScan { model: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

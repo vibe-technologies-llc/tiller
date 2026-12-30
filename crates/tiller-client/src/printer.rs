@@ -18,8 +18,8 @@ use tiller_protocol::{
     StatusTree,
     calls::{power::WaitingPower, printer::ZReference, server::FileMetadata},
     objects::{
-        self, BedMesh, GcodeMove, Heaters, JobState, ManualProbe, MotionReport, PauseResume,
-        Toolhead, Webhooks,
+        self, BedMesh, Cartographer, GcodeMove, Heaters, JobState, ManualProbe, MotionReport,
+        PauseResume, Toolhead, Webhooks,
     },
 };
 
@@ -63,6 +63,7 @@ pub struct Printer {
     gcode_move: GcodeMove,
     motion: MotionReport,
     bed_mesh: BedMesh,
+    cartographer: Cartographer,
     manual_probe: ManualProbe,
     job: Job,
     is_paused: bool,
@@ -197,6 +198,10 @@ impl Printer {
 
     pub fn bed_mesh(&self) -> &BedMesh {
         &self.bed_mesh
+    }
+
+    pub fn cartographer(&self) -> &Cartographer {
+        &self.cartographer
     }
 
     pub fn job(&self) -> &Job {
@@ -365,6 +370,7 @@ impl Printer {
             objects::GCODE_MOVE,
             objects::MOTION_REPORT,
             objects::BED_MESH,
+            objects::CARTOGRAPHER,
             objects::MANUAL_PROBE,
             objects::EXCLUDE_OBJECT,
             objects::PAUSE_RESUME,
@@ -381,6 +387,7 @@ impl Printer {
             objects::GCODE_MOVE => self.gcode_move = self.read(object),
             objects::MOTION_REPORT => self.motion = self.read(object),
             objects::BED_MESH => self.bed_mesh = self.read(object),
+            objects::CARTOGRAPHER => self.cartographer = self.read(object),
             objects::MANUAL_PROBE => self.manual_probe = self.read(object),
             objects::EXCLUDE_OBJECT => self.printed_objects = PrintedObject::all(&self.status),
             objects::PAUSE_RESUME => self.is_paused = self.read::<PauseResume>(object).is_paused,

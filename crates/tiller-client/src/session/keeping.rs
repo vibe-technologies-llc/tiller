@@ -138,6 +138,10 @@ impl Session {
 
         if self.printer.measure_in(self.settings.units()) {
             self.changes.note(Topic::Units);
+
+            if crate::mesh::Probe::of(&self.printer) == crate::mesh::Probe::Cartographer {
+                self.changes.note(Topic::Mesh);
+            }
         }
     }
 

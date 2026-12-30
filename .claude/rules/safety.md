@@ -59,6 +59,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   the thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about. The session itself sends nothing without a
   yes to the very question it would ask at that moment (`apps.md`), so an app cannot forget to ask.
 - **Manual Z probing (`Action::ByHand`) asks no question**, since each press is a small move somebody is watching in a probe begun on purpose, nor do accepting or aborting; a press that could not be sent is dropped and never replayed.
+- **Cartographer probe calibration (`Action::Cartographer`) asks first** for every calibration step and model removal, naming what moves and the nozzle temperature limit for steps that touch. Calibration and model changes are refused while printing or paused and while another calibration runs, a calibration also while a manual probe is open, and one that touches the bed while the nozzle's temperature or target exceeds the touch limit; we never lower a nozzle target by ourselves, never home Z for the first scan calibration, and save only through `Action::SaveConfig`.
 - **A temperature preset pressed during a print asks first**, since one press changes several heaters under it. Idle, it does not.
 - **Choosing another spool, or none, while a print runs and is not paused asks first**: what is used from then on is taken off
   the other spool, or not counted. In a pause, where filament is changed, it does not.

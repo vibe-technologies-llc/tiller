@@ -1,5 +1,6 @@
 mod blank;
 mod by_hand;
+mod cartographer;
 mod contact;
 mod deed;
 mod elsewhere;
@@ -20,6 +21,11 @@ mod turn;
 pub use self::{
     blank::MeshBlank,
     by_hand::{Bisect, ByHand, ByHandDeed, HandButton, MeshPoint},
+    cartographer::{
+        CartographerButton, CartographerCalibration, CartographerDeed, CartographerKind,
+        CartographerModel, CartographerModels, CartographerReason, CartographerStanding,
+        CartographerStep, CartographerStepKind, CartographerStepState, CartographerUnsaved,
+    },
     deed::{MeshDeed, ProbeWay},
     face::MeshFace,
     flat_map::{DrawnMap, FlatMap, MapCell, MapName, MapSide},
@@ -36,6 +42,7 @@ pub use self::{
 };
 pub(crate) use self::{
     by_hand::ManualMesh,
+    cartographer::{CartographerTrack, touch_temperature_problem},
     elsewhere::{Elsewhere, Sight},
     measuring::Measurement,
 };

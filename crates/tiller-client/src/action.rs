@@ -16,10 +16,10 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    CameraDeed, Channel, FileWork, LightColor, LightsDeed, MachineDeed, MeshDeed, Phase, Preset,
-    Printer, QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork, SpoolDeed,
-    TimelapseDeed, UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format, mesh::ByHandDeed,
-    printer::file_name,
+    CameraDeed, CartographerDeed, Channel, FileWork, LightColor, LightsDeed, MachineDeed, MeshDeed,
+    Phase, Preset, Printer, QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork,
+    SpoolDeed, TimelapseDeed, UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format,
+    mesh::ByHandDeed, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -93,6 +93,7 @@ pub enum Action {
     Queue(QueueWork),
     Mesh(MeshDeed),
     ByHand(ByHandDeed),
+    Cartographer(CartographerDeed),
     SetUp(SetupWork),
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
@@ -235,6 +236,7 @@ impl Action {
             Self::Queue(work) => work.label().to_owned(),
             Self::Mesh(deed) => deed.label().to_owned(),
             Self::ByHand(deed) => deed.label(),
+            Self::Cartographer(deed) => deed.label().to_owned(),
             Self::SetUp(_) => SetupWork::LABEL.to_owned(),
             Self::Machine(deed) => deed.label(),
             Self::Timelapse(deed) => deed.label().to_owned(),
@@ -294,6 +296,7 @@ impl Action {
             Self::Receiver(deed) => Order::Receiver(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::ByHand(deed) => Order::Gcode(deed.script()?),
+            Self::Cartographer(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
             Self::Heat(preset) => Order::Gcode(heat(printer, preset)?),
@@ -497,7 +500,8 @@ impl Action {
 
             Self::ByHand(_) => refuse_if(!printer.manual_probe().is_active, Reason::NoManualProbe),
 
-            Self::EmergencyStop
+            Self::Cartographer(_)
+            | Self::EmergencyStop
             | Self::CallOffPower
             | Self::DeletePrint { .. }
             | Self::Files(_)
@@ -528,6 +532,10 @@ impl Action {
 
     fn question(&self, printer: &Printer) -> Option<Question> {
         if let Self::Mesh(deed) = self {
+            return deed.question(printer);
+        }
+
+        if let Self::Cartographer(deed) = self {
             return deed.question(printer);
         }
 

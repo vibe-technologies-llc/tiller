@@ -102,6 +102,9 @@ pub enum PrinterAction {
     ByHand {
         deed: Arc<CarriedDeed>,
     },
+    Cartographer {
+        deed: Arc<CarriedDeed>,
+    },
     SetUp {
         label: String,
     },
@@ -225,6 +228,7 @@ impl PrinterAction {
             | Self::Camera { .. }
             | Self::Users { .. }
             | Self::ByHand { .. }
+            | Self::Cartographer { .. }
             | Self::Spool { .. }
             | Self::Lights { .. }
             | Self::Receiver { .. }
@@ -350,7 +354,10 @@ impl PrinterAction {
             Self::Camera { deed } => return deed.action(session),
             Self::Spool { deed } => Action::Spool(deed.into()),
             Self::Receiver { deed } => deed.action(),
-            Self::Users { deed } | Self::Lights { deed } | Self::ByHand { deed } => deed.action(),
+            Self::Users { deed }
+            | Self::Lights { deed }
+            | Self::ByHand { deed }
+            | Self::Cartographer { deed } => deed.action(),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -423,6 +430,9 @@ impl From<Action> for PrinterAction {
             Action::Mesh(deed) => Self::Mesh { deed: deed.into() },
             Action::ByHand(deed) => Self::ByHand {
                 deed: CarriedDeed::holding(Action::ByHand(deed)),
+            },
+            Action::Cartographer(deed) => Self::Cartographer {
+                deed: CarriedDeed::holding(Action::Cartographer(deed)),
             },
 
             Action::SetUp(work) => Self::SetUp {

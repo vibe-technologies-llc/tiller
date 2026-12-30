@@ -17,6 +17,7 @@ use tokio::{
 const FASTEST: f64 = 1000.0;
 const STEP: Duration = Duration::from_millis(50);
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Parser)]
 #[command(
     version,
@@ -67,6 +68,11 @@ struct Arguments {
     no_filament: bool,
     #[arg(long, help = "Configure the printer with a [cartographer] probe")]
     cartographer: bool,
+    #[arg(
+        long,
+        help = "Make Cartographer touch calibration fail to find a threshold"
+    )]
+    cartographer_touch_fails: bool,
     #[arg(long, help = "Configure the printer without a probe")]
     no_probe: bool,
 }
@@ -128,6 +134,10 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
 
     if arguments.cartographer {
         simulator.with_cartographer()?;
+    }
+
+    if arguments.cartographer_touch_fails {
+        simulator.fail_cartographer_touch()?;
     }
 
     if arguments.no_probe {

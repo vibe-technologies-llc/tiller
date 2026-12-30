@@ -1,3 +1,4 @@
+mod cartographer;
 mod command;
 mod config_file;
 mod config_on_disk;

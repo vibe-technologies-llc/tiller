@@ -1,4 +1,5 @@
 mod bed_mesh;
+mod cartographer;
 mod configfile;
 mod fan;
 mod filament;
@@ -11,8 +12,10 @@ mod webhooks;
 
 pub use self::{
     bed_mesh::{BedMesh, BedMeshProfile, BedMeshSettings, HeightGrid, Place},
+    cartographer::{Cartographer, CartographerMode},
     configfile::{
-        ExtruderSettings, HeaterSettings, LightSettings, MacroSettings, OutputPinSettings,
+        CartographerTouchSettings, ExtruderSettings, HeaterSettings, LightSettings, MacroSettings,
+        OutputPinSettings,
     },
     fan::Fan,
     filament::FilamentSensor,
@@ -38,6 +41,7 @@ pub const DISPLAY_STATUS: &str = "display_status";
 pub const PAUSE_RESUME: &str = "pause_resume";
 pub const EXCLUDE_OBJECT: &str = "exclude_object";
 pub const BED_MESH: &str = "bed_mesh";
+pub const CARTOGRAPHER: &str = "cartographer";
 pub const MANUAL_PROBE: &str = "manual_probe";
 pub const HEATERS: &str = "heaters";
 pub const EXTRUDER: &str = "extruder";
